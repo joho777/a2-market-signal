@@ -1,0 +1,63 @@
+[
+  {
+    "source_name": "freddie_mac_pmms",
+    "category": "rates",
+    "geography": "national",
+    "url": "https://www.freddiemac.com/pmms",
+    "title": "PMMS Test Fixture",
+    "raw_text": "Freddie Mac today released the results of its Primary Mortgage Market Survey (PMMS), showing the 30-year fixed-rate mortgage averaged 6.85 percent. The 15-year fixed-rate mortgage averaged 6.03 percent.",
+    "fixture_facts": [
+      {
+        "category": "rates",
+        "fact": "The Freddie Mac PMMS reported a 6.85 percent average for the 30-year fixed-rate mortgage.",
+        "metric_name": "mortgage_rate_30yr_fixed",
+        "metric_value": 6.85,
+        "metric_unit": "percent",
+        "source_quote": "the 30-year fixed-rate mortgage averaged 6.85 percent",
+        "observation_date": "2026-05-01"
+      }
+    ]
+  },
+  {
+    "source_name": "washtenaw_inventory_update",
+    "category": "inventory",
+    "geography": "washtenaw",
+    "url": "https://example.org/washtenaw-inventory-update",
+    "title": "Inventory Test Fixture",
+    "raw_text": "A local market note said available listings increased 8 percent year over year in April 2026, with new listings arriving steadily through the month.",
+    "fixture_facts": [
+      {
+        "category": "inventory",
+        "fact": "Available listings increased 19 percent year over year in April 2026.",
+        "metric_name": "active_listings_yoy_change",
+        "metric_value": 19,
+        "metric_unit": "percent",
+        "source_quote": "available listings increased 19 percent year over year",
+        "observation_date": "2026-04-01",
+        "effective_date": "2026-04-01",
+        "geography": "washtenaw"
+      }
+    ]
+  },
+  {
+    "source_name": "annarbor_price_archive",
+    "category": "pricing",
+    "geography": "ann_arbor",
+    "url": "https://example.org/ann-arbor-price-archive",
+    "title": "Stale Pricing Fixture",
+    "raw_text": "Archived market statistics showed the median sale price reached $412,000 in May 2024, up modestly from the prior year.",
+    "fixture_facts": [
+      {
+        "category": "pricing",
+        "fact": "The archived median sale price for Ann Arbor was $412,000 in May 2024.",
+        "metric_name": "median_sale_price",
+        "metric_value": 412000,
+        "metric_unit": "usd",
+        "source_quote": "the median sale price reached $412,000 in May 2024",
+        "observation_date": "2024-05-01",
+        "effective_date": "2024-05-01",
+        "geography": "ann_arbor"
+      }
+    ]
+  }
+]

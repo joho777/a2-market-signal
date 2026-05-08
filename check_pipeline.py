@@ -12,6 +12,7 @@ except ModuleNotFoundError:  # pragma: no cover - local fallback for bare enviro
         return False
 
 from app.db.connection import get_conn
+from app.utils.dates import today_local
 
 
 load_dotenv()
@@ -126,13 +127,105 @@ def check_openai_key() -> tuple[bool, str]:
     return True, "OpenAI API key is present."
 
 
+def check_briefing_output() -> tuple[str, str]:
+    today = today_local().isoformat()
+    briefing_dir = Path(os.getenv("BRIEFING_DIR", "data/briefings"))
+    briefing_path = briefing_dir / f"{today}-brief.md"
+    if briefing_path.exists():
+        return "PASS", f"Briefing markdown exists: {briefing_path}"
+    return "WARN", f"Briefing markdown missing (allowed if blocked): {briefing_path}"
+
+
+def check_verification_output() -> tuple[bool, str]:
+    today = today_local().isoformat()
+    verification_path = Path("data/verification") / f"{today}-verification.md"
+    if verification_path.exists():
+        return True, f"Verification report exists: {verification_path}"
+    return False, f"Verification report missing: {verification_path}"
+
+
+def check_raw_documents_today() -> tuple[bool, str]:
+    today = today_local()
+    try:
+        conn = get_conn()
+    except Exception as exc:
+        return False, f"Database connection failed: {exc}"
+
+    try:
+        with conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM raw_documents
+                    WHERE fetched_at::date = %s
+                    """,
+                    (today,),
+                )
+                row = cursor.fetchone()
+    except Exception as exc:
+        return False, f"raw_documents freshness query failed: {exc}"
+    finally:
+        conn.close()
+
+    count = int(row[0]) if row else 0
+    if count >= 1:
+        return True, f"raw_documents rows found for {today.isoformat()}: {count}"
+    return False, f"No raw_documents rows found for {today.isoformat()}"
+
+
+def check_extracted_facts_today(local_llm_reachable: bool) -> tuple[str, str] | tuple[bool, str]:
+    today = today_local()
+    if not local_llm_reachable:
+        return "WARN", "Skipped extracted_facts freshness check because the local LLM is unreachable."
+
+    try:
+        conn = get_conn()
+    except Exception as exc:
+        return False, f"Database connection failed: {exc}"
+
+    try:
+        with conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM extracted_facts
+                    WHERE extracted_at::date = %s
+                    """,
+                    (today,),
+                )
+                row = cursor.fetchone()
+    except Exception as exc:
+        return False, f"extracted_facts freshness query failed: {exc}"
+    finally:
+        conn.close()
+
+    count = int(row[0]) if row else 0
+    if count >= 1:
+        return True, f"extracted_facts rows found for {today.isoformat()}: {count}"
+    return False, f"No extracted_facts rows found for {today.isoformat()}"
+
+
+def normalize_check_result(result) -> tuple[str, str]:
+    status, message = result
+    if isinstance(status, bool):
+        return ("PASS" if status else "FAIL", message)
+    return status, message
+
+
 def main() -> int:
+    local_llm_ok, local_llm_message = check_local_llm()
     checks = [
         ("Env keys", check_env_keys),
         ("Database", check_db),
         ("Log dir", check_log_dir),
-        ("Local LLM", check_local_llm),
+        ("Local LLM", lambda: (local_llm_ok, local_llm_message)),
         ("OpenAI key", check_openai_key),
+        ("Briefing output", check_briefing_output),
+        ("Verification output", check_verification_output),
+        ("raw_documents today", check_raw_documents_today),
+        ("extracted_facts today", lambda: check_extracted_facts_today(local_llm_ok)),
     ]
 
     print("Pipeline health check")
@@ -140,10 +233,9 @@ def main() -> int:
 
     all_passed = True
     for label, check in checks:
-        ok, message = check()
-        status = "PASS" if ok else "FAIL"
+        status, message = normalize_check_result(check())
         print(f"[{status}] {label}: {message}")
-        if not ok:
+        if status == "FAIL":
             all_passed = False
 
     if all_passed:
