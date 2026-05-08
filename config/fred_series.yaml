@@ -1,0 +1,18 @@
+series:
+  - id: ACTLISCOU11460
+    metric_name: active_listings
+    metric_unit: count
+    geography: ann_arbor_msa
+
+  - id: MEDDAYONMAR11460
+    metric_name: median_days_on_market
+    metric_unit: days
+    geography: ann_arbor_msa
+
+  # Verified release-462 Realtor.com/FRED series IDs as of 2026-05-08:
+  # https://fred.stlouisfed.org/series/ACTLISCOU19820
+  # https://fred.stlouisfed.org/series/MEDDAYONMAR19820
+  # Add more series here only after verifying the public FRED series page exists.
+  # Example Detroit MSA series IDs:
+  # - ACTLISCOU19820
+  # - MEDDAYONMAR19820
