@@ -43,20 +43,20 @@ sources:
     region: ann_arbor
     category: planning
     cadence: weekly
-    url: https://www.a2gov.org/departments/planning/commissions/Pages/Planning-Commission.aspx
+    url: https://www.a2gov.org/planning/
     enabled: true
     requires_browser: false
-    notes: Ann Arbor Planning Commission landing page.
+    notes: Ann Arbor Planning landing page (verified 200 OK 2026-05-08).
 
   - name: ann_arbor_permits
     source_type: html
     region: ann_arbor
     category: permits
     cadence: weekly
-    url: https://www.a2gov.org/services/permits/Pages/default.aspx
+    url: https://secure.a2gov.org/A2Trak/
     enabled: true
     requires_browser: false
-    notes: Ann Arbor permits/projects portal.
+    notes: Ann Arbor A2Trak permit portal (verified 200 OK 2026-05-08).
 
   # === Ypsilanti government ===
   - name: ypsilanti_agenda_center
@@ -85,20 +85,20 @@ sources:
     region: metro_detroit
     category: permits
     cadence: monthly
-    url: https://semcog.org/Building-Permits
-    enabled: true
-    requires_browser: false
-    notes: SEMCOG monthly building permits dashboard for Southeast Michigan.
+    url: https://semcog.org/regional-planning-and-projects/economic-development/housing/
+    enabled: false
+    requires_browser: true
+    notes: SEMCOG building permit data lives on data.semcog.org (JS dashboard) — needs browser scraper. Disabled until that's built.
 
   - name: semcog_residential_construction
     source_type: html
     region: metro_detroit
     category: construction
     cadence: monthly
-    url: https://semcog.org/Residential-Construction
-    enabled: true
-    requires_browser: false
-    notes: SEMCOG residential construction dashboard.
+    url: https://data.semcog.org/community-profiles
+    enabled: false
+    requires_browser: true
+    notes: SEMCOG residential construction is in data.semcog.org community profiles dashboard — needs browser scraper. Disabled until that's built.
 
   # === Washtenaw County ===
   - name: washtenaw_property_records
@@ -117,10 +117,10 @@ sources:
     region: michigan
     category: tax
     cadence: annual
-    url: https://www.michigan.gov/treasury/local/property-tax
-    enabled: true
+    url: https://www.michigan.gov/treasury/local/stc
+    enabled: false
     requires_browser: false
-    notes: Michigan Treasury property tax / millage information.
+    notes: Michigan.gov WAF rejects any UA containing "A2MarketSignal" — needs pure Mozilla UA. TODO add per-source ua_override in scraper. Disabled until that lands.
 
   # === Disabled / future lead-signal sources (URLs known, not yet activated) ===
   - name: ann_arbor_zba

@@ -20,7 +20,7 @@ from app.utils.logging import get_logger
 
 LOGGER = get_logger("html_scraper")
 
-USER_AGENT = "A2MarketSignal/0.1 (+contact: joho777@github)"
+USER_AGENT = "Mozilla/5.0 (compatible; A2MarketSignal/0.1; +contact: joho777@github)"
 HTML_TIMEOUT_SECONDS = 30
 MAX_REDIRECTS = 5
 
