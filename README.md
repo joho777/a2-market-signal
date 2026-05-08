@@ -17,6 +17,10 @@ This project is for Ann Arbor real estate monitoring.
 
 It uses public sources only.
 
+### Public-source-only scraping rules
+
+See the [source compliance guide](docs/source_compliance.md) for the full public-source-only scraping rules.
+
 It does not rely on MLS data.
 
 It does not rely on private portals.
