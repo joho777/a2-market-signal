@@ -1,0 +1,64 @@
+# {{ title }}
+
+## Market Pulse
+{{ market_pulse.text }}{% if market_pulse.fact_ids %} *Fact IDs: {{ market_pulse.fact_ids_text }}*{% endif %}
+
+## Local Numbers That Matter
+{% if local_numbers.has_multiple %}
+{% for item in local_numbers.items -%}
+- {{ item.text }}{% if item.fact_ids %} _(facts: {{ item.fact_ids_text }})_{% endif %}
+{% endfor %}
+{% else %}
+{{ local_numbers.items[0].text }}{% if local_numbers.items[0].fact_ids %} _(facts: {{ local_numbers.items[0].fact_ids_text }})_{% endif %}
+{% endif %}
+
+## Development / Municipal Watch
+{{ development_watch.text }}{% if development_watch.fact_ids %} _(facts: {{ development_watch.fact_ids_text }})_{% endif %}
+
+## Buyer Talking Point
+{{ buyer_talking_point.text }}{% if buyer_talking_point.fact_ids %} _(facts: {{ buyer_talking_point.fact_ids_text }})_{% endif %}
+
+## Seller Talking Point
+{{ seller_talking_point.text }}{% if seller_talking_point.fact_ids %} _(facts: {{ seller_talking_point.fact_ids_text }})_{% endif %}
+
+## Agent Action
+{{ agent_action }}
+
+## Copy/Paste Social Post
+```text
+{{ social_post }}
+```
+
+## Copy/Paste Client Text
+```text
+{{ sms_blurb }}
+```
+
+## Sources
+{% if sources %}
+{% for source in sources -%}
+{% if source.url -%}
+- [{{ source.name }}]({{ source.url }}) — supporting facts: {{ source.fact_ids_text }}
+{% else -%}
+- {{ source.name }} — supporting facts: {{ source.fact_ids_text }}
+{% endif %}
+{% endfor %}
+{% else %}
+- No supporting sources listed.
+{% endif %}
+
+## Internal Verification Notes
+Confidence
+: {{ internal_notes.confidence }}
+
+Weaknesses
+: {{ internal_notes.weaknesses }}
+
+Verified Count
+: {{ internal_notes.verified_count }}
+
+Rejected Count
+: {{ internal_notes.rejected_count }}
+
+Publication Risk
+: {{ internal_notes.publication_risk }}
