@@ -241,7 +241,28 @@ def stage_deliver(dry_run: bool) -> dict:
             "status": "skipped",
             "message": "Skipped because verify_facts failed and downstream delivery is blocked.",
         }
-    return _todo_stage("deliver", dry_run)
+    if dry_run:
+        return _dry_run_stage("deliver")
+
+    from app.delivery.email_stub import deliver_briefing
+
+    with get_cursor() as cur:
+        cur.execute(
+            """
+            SELECT id
+            FROM briefings
+            WHERE briefing_date = %s
+            ORDER BY id DESC
+            LIMIT 1
+            """,
+            (today_local(),),
+        )
+        row = cur.fetchone()
+
+    if not row:
+        return {"status": "skipped", "message": "no briefing for today"}
+
+    return _normalize_stage_result("deliver", deliver_briefing(int(row[0])))
 
 
 STAGES = [
