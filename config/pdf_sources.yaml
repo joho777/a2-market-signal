@@ -1,0 +1,21 @@
+pdfs:
+  - name: pdf_semcog_residential_construction_report
+    url: https://www.semcog.org/wp-content/uploads/2025/08/QuickFactsResidentialConstructionInSoutheastMichigan2017April2018.pdf?filename=QuickFactsResidentialConstructionInSoutheastMichigan2017April2018.pdf
+    region: metro_detroit
+    category: construction
+    cadence: annual
+    notes: Public SEMCOG residential construction quick facts report. Verified via HEAD on 2026-05-08.
+  - name: pdf_semcog_completion_report_2023_2024
+    url: https://www.semcog.org/wp-content/uploads/2025/08/SEMCOGcompletionReport_2023-2024.pdf
+    region: metro_detroit
+    category: regional_planning
+    cadence: annual
+    notes: Public SEMCOG completion report. Verified via HEAD on 2026-05-08.
+
+# TODO: Provided sample URL returned 404 on 2026-05-08:
+# - name: pdf_semcog_residential_construction_report
+#   url: https://semcog.org/desktopmodules/SEMCOG.Publications/GetFile.ashx?publicationID=863
+#
+# TODO: Provided sample URL returned 404 on 2026-05-08:
+# - name: pdf_michigan_realtors_market
+#   url: https://www.mirealtors.com/Portals/0/MR%20Files/Statistics/2024/Michigan-Housing-Statistics.pdf
