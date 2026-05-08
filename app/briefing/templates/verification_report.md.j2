@@ -1,0 +1,49 @@
+# Verification Report — {{ date }}
+
+## Totals
+- Candidate facts: {{ totals.candidate }}
+- Locally validated: {{ totals.locally_validated }}
+- GPT verified: {{ totals.gpt_verified }}
+- Rejected: {{ totals.rejected }}
+
+## Publication Risk
+**{{ publication_risk }}**
+
+## Rejected Facts
+{% if rejected_facts %}
+{% for fact in rejected_facts -%}
+- ID {{ fact.id }} | Metric: {{ fact.metric }} | Source: {{ fact.source_url }} | Reason: {{ fact.reason }} | Basis: {{ fact.basis }}
+{% endfor %}
+{% else %}
+No rejected facts.
+{% endif %}
+
+## Warnings
+{% if warnings %}
+{% for warning in warnings -%}
+- {{ warning }}
+{% endfor %}
+{% else %}
+No warnings.
+{% endif %}
+
+## Stale Facts
+{% if stale_facts %}
+{% for fact in stale_facts -%}
+- ID {{ fact.id }} | Metric: {{ fact.metric }} | Observation date: {{ fact.observation_date }} | Age: {{ fact.age_months }} months
+{% endfor %}
+{% else %}
+No stale facts flagged.
+{% endif %}
+
+## Source Coverage
+{% if source_coverage %}
+{% for source in source_coverage -%}
+- {{ source.name }} — verified: {{ source.verified_count }}, rejected: {{ source.rejected_count }}
+{% endfor %}
+{% else %}
+- No source coverage available.
+{% endif %}
+
+## Weak Data Notes
+{{ weak_data_notes }}
