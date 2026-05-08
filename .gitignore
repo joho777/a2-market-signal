@@ -1,0 +1,11 @@
+.env
+data/raw/
+data/html/
+data/pdfs/
+data/logs/
+data/briefings/
+data/verification/
+__pycache__/
+*.pyc
+.venv/
+pgdata/

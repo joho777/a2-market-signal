@@ -1,0 +1,12 @@
+psycopg2-binary
+python-dotenv
+requests
+beautifulsoup4
+trafilatura
+feedparser
+pdfplumber
+pyyaml
+openai
+jinja2
+tenacity
+pydantic
