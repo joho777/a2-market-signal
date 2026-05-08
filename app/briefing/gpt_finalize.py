@@ -1,0 +1,399 @@
+"""GPT-backed final briefing synthesis from verified facts."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+from typing import Any
+
+from app.db.connection import get_cursor
+from app.extractors.openai_client import OpenAIClientError, openai_chat
+from app.utils.dates import today_local
+from app.utils.logging import get_logger
+
+
+LOGGER = get_logger("gpt_finalize")
+
+DEFAULT_LIMIT = 100
+SYSTEM_PROMPT = (
+    "You are the editor-in-chief of a daily Ann Arbor real estate briefing. "
+    "You write clear, agent-useful copy. You only use facts provided. Every "
+    "meaningful number must map to a verified fact ID. If a section has no "
+    "verified material, say 'No major verified update today.' Reply with ONLY "
+    "a JSON object."
+)
+SECTION_KEYS = [
+    "market_pulse",
+    "local_numbers",
+    "development_watch",
+    "buyer_talking_point",
+    "seller_talking_point",
+]
+ALLOWED_PUBLICATION_RISKS = {"low", "medium", "high"}
+
+
+def _json_dumps(payload: Any) -> str:
+    return json.dumps(payload, sort_keys=True, default=str)
+
+
+def _rows_to_dicts(cursor) -> list[dict[str, Any]]:
+    columns = [description[0] for description in cursor.description]
+    return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
+def _extract_json_object(content: str) -> dict[str, Any]:
+    candidate = content.strip()
+    fence_match = re.fullmatch(r"```(?:json)?\s*(.*?)```", candidate, flags=re.DOTALL)
+    if fence_match:
+        candidate = fence_match.group(1).strip()
+
+    parsed = json.loads(candidate)
+    if not isinstance(parsed, dict):
+        raise ValueError("response JSON must be an object")
+    return parsed
+
+
+def _api_key_missing() -> bool:
+    api_key = os.getenv("OPENAI_API_KEY", "")
+    return not api_key.strip() or "PLACEHOLDER" in api_key.upper()
+
+
+def fetch_verified_facts(limit: int) -> list[dict[str, Any]]:
+    with get_cursor() as cur:
+        cur.execute(
+            """
+            SELECT ef.id, ef.metric_name, ef.metric_value, ef.metric_unit, ef.observation_date,
+                   ef.source_quote, ef.source_url, ef.geography, fv.metadata as v_meta
+            FROM extracted_facts ef
+            JOIN fact_verifications fv ON fv.fact_id = ef.id
+            WHERE fv.verified = TRUE
+            ORDER BY ef.observation_date DESC NULLS LAST, ef.id DESC
+            LIMIT %s
+            """,
+            (limit,),
+        )
+        return _rows_to_dicts(cur)
+
+
+def fetch_signals(fact_ids: list[int]) -> list[dict[str, Any]]:
+    if not fact_ids:
+        return []
+
+    with get_cursor() as cur:
+        cur.execute(
+            """
+            SELECT *
+            FROM signals
+            WHERE supporting_fact_ids && %s::bigint[]
+            ORDER BY generated_at DESC, id DESC
+            """,
+            (fact_ids,),
+        )
+        return _rows_to_dicts(cur)
+
+
+def fetch_rejected_count() -> int:
+    with get_cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM fact_verifications WHERE verified = FALSE")
+        row = cur.fetchone()
+        return int(row[0]) if row else 0
+
+
+def _briefing_prompt_payload(
+    verified_facts: list[dict[str, Any]],
+    signals: list[dict[str, Any]],
+    rejected_count: int,
+) -> str:
+    return _json_dumps(
+        {
+            "target_date": str(today_local()),
+            "verified_facts": [
+                {
+                    "id": fact["id"],
+                    "metric_name": fact.get("metric_name"),
+                    "metric_value": str(fact.get("metric_value")) if fact.get("metric_value") is not None else None,
+                    "metric_unit": fact.get("metric_unit"),
+                    "observation_date": str(fact.get("observation_date")) if fact.get("observation_date") else None,
+                    "source_quote": fact.get("source_quote"),
+                    "source_url": fact.get("source_url"),
+                    "geography": fact.get("geography"),
+                    "verification_metadata": fact.get("v_meta") if isinstance(fact.get("v_meta"), dict) else {},
+                }
+                for fact in verified_facts
+            ],
+            "signals": signals,
+            "editorial_context": {
+                "verified_count": len(verified_facts),
+                "rejected_count": rejected_count,
+            },
+            "required_output_schema": {
+                "title": "...",
+                "market_pulse": {"text": "...", "fact_ids": []},
+                "local_numbers": {"text": "...", "fact_ids": []},
+                "development_watch": {"text": "...", "fact_ids": []},
+                "buyer_talking_point": {"text": "...", "fact_ids": []},
+                "seller_talking_point": {"text": "...", "fact_ids": []},
+                "agent_action": "...",
+                "social_post": "...",
+                "sms_blurb": "...",
+                "citations": [{"name": "...", "url": "...", "fact_ids": []}],
+                "internal_notes": {
+                    "confidence": "...",
+                    "weaknesses": "...",
+                    "verified_count": len(verified_facts),
+                    "rejected_count": rejected_count,
+                    "publication_risk": "low|medium|high",
+                },
+            },
+        }
+    )
+
+
+def _validate_fact_id_list(value: Any, field_name: str) -> list[int]:
+    if not isinstance(value, list):
+        raise ValueError(f"{field_name} must be a list")
+    normalized: list[int] = []
+    for item in value:
+        if isinstance(item, bool) or not isinstance(item, int):
+            raise ValueError(f"{field_name} must contain integers")
+        normalized.append(item)
+    return normalized
+
+
+def _validate_section(payload: dict[str, Any], key: str) -> dict[str, Any]:
+    section = payload.get(key)
+    if not isinstance(section, dict):
+        raise ValueError(f"{key} must be an object")
+    text = section.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError(f"{key}.text must be a non-empty string")
+    fact_ids = _validate_fact_id_list(section.get("fact_ids"), f"{key}.fact_ids")
+    return {"text": text.strip(), "fact_ids": fact_ids}
+
+
+def _validate_citations(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    citations = payload.get("citations")
+    if not isinstance(citations, list):
+        raise ValueError("citations must be a list")
+
+    validated: list[dict[str, Any]] = []
+    for index, citation in enumerate(citations):
+        if not isinstance(citation, dict):
+            raise ValueError(f"citations[{index}] must be an object")
+        name = citation.get("name")
+        url = citation.get("url")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"citations[{index}].name must be a non-empty string")
+        if not isinstance(url, str) or not url.strip():
+            raise ValueError(f"citations[{index}].url must be a non-empty string")
+        fact_ids = _validate_fact_id_list(citation.get("fact_ids"), f"citations[{index}].fact_ids")
+        validated.append({"name": name.strip(), "url": url.strip(), "fact_ids": fact_ids})
+    return validated
+
+
+def _validate_internal_notes(payload: dict[str, Any]) -> dict[str, Any]:
+    notes = payload.get("internal_notes")
+    if not isinstance(notes, dict):
+        raise ValueError("internal_notes must be an object")
+
+    confidence = notes.get("confidence")
+    weaknesses = notes.get("weaknesses")
+    verified_count = notes.get("verified_count")
+    rejected_count = notes.get("rejected_count")
+    publication_risk = notes.get("publication_risk")
+
+    if not isinstance(confidence, str) or not confidence.strip():
+        raise ValueError("internal_notes.confidence must be a non-empty string")
+    if not isinstance(weaknesses, str) or not weaknesses.strip():
+        raise ValueError("internal_notes.weaknesses must be a non-empty string")
+    if not isinstance(verified_count, int):
+        raise ValueError("internal_notes.verified_count must be an integer")
+    if not isinstance(rejected_count, int):
+        raise ValueError("internal_notes.rejected_count must be an integer")
+    if publication_risk not in ALLOWED_PUBLICATION_RISKS:
+        raise ValueError("internal_notes.publication_risk is invalid")
+
+    return {
+        "confidence": confidence.strip(),
+        "weaknesses": weaknesses.strip(),
+        "verified_count": verified_count,
+        "rejected_count": rejected_count,
+        "publication_risk": publication_risk,
+    }
+
+
+def _validate_briefing_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    title = payload.get("title")
+    agent_action = payload.get("agent_action")
+    social_post = payload.get("social_post")
+    sms_blurb = payload.get("sms_blurb")
+
+    for field_name, value in {
+        "title": title,
+        "agent_action": agent_action,
+        "social_post": social_post,
+        "sms_blurb": sms_blurb,
+    }.items():
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{field_name} must be a non-empty string")
+
+    validated = {
+        "title": title.strip(),
+        "agent_action": agent_action.strip(),
+        "social_post": social_post.strip(),
+        "sms_blurb": sms_blurb.strip(),
+        "citations": _validate_citations(payload),
+        "internal_notes": _validate_internal_notes(payload),
+    }
+    for key in SECTION_KEYS:
+        validated[key] = _validate_section(payload, key)
+    return validated
+
+
+def _collect_referenced_fact_ids(briefing: dict[str, Any]) -> set[int]:
+    referenced: set[int] = set()
+    for key in SECTION_KEYS:
+        referenced.update(briefing[key]["fact_ids"])
+    for citation in briefing["citations"]:
+        referenced.update(citation["fact_ids"])
+    return referenced
+
+
+def insert_briefing(
+    briefing_payload: dict[str, Any],
+    fact_ids: list[int],
+    signal_ids: list[int],
+) -> None:
+    # The applied schema currently requires briefings.markdown to be NOT NULL.
+    # TDHC-51 renders the template later, so this stage stores the structured
+    # GPT payload in metadata and uses an empty markdown placeholder for now.
+    with get_cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO briefings (
+                briefing_date,
+                markdown,
+                html,
+                fact_ids,
+                signal_ids,
+                human_reviewed,
+                delivered,
+                metadata
+            )
+            VALUES (%s, %s, %s, %s::bigint[], %s::bigint[], FALSE, FALSE, %s::jsonb)
+            """,
+            (
+                today_local(),
+                "",
+                None,
+                fact_ids,
+                signal_ids,
+                _json_dumps(briefing_payload),
+            ),
+        )
+
+
+def main(limit: int = DEFAULT_LIMIT) -> dict[str, Any]:
+    if _api_key_missing():
+        return {
+            "status": "failed",
+            "message": "OPENAI_API_KEY missing",
+            "count_ok": 0,
+            "count_fail": 0,
+        }
+
+    try:
+        verified_facts = fetch_verified_facts(limit)
+        verified_fact_ids = [int(fact["id"]) for fact in verified_facts]
+        signals = fetch_signals(verified_fact_ids)
+        rejected_count = fetch_rejected_count()
+    except Exception as exc:
+        LOGGER.error("Failed to load briefing inputs: %s", exc, exc_info=True)
+        return {
+            "status": "failed",
+            "message": f"Failed to load briefing inputs: {exc}",
+            "count_ok": 0,
+            "count_fail": 0,
+        }
+
+    try:
+        response = openai_chat(
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {
+                    "role": "user",
+                    "content": _briefing_prompt_payload(verified_facts, signals, rejected_count),
+                },
+            ],
+            temperature=0.2,
+            max_tokens=2500,
+            timeout=120,
+        )
+    except OpenAIClientError as exc:
+        LOGGER.error("Briefing finalization request failed: %s", exc)
+        return {
+            "status": "failed",
+            "message": f"GPT finalization failed: {exc}",
+            "count_ok": 0,
+            "count_fail": 1,
+        }
+
+    try:
+        briefing_payload = _validate_briefing_payload(_extract_json_object(response.get("content", "")))
+    except (ValueError, TypeError, json.JSONDecodeError) as exc:
+        LOGGER.warning("Briefing JSON was invalid: %s", exc)
+        return {
+            "status": "failed",
+            "message": f"GPT returned invalid JSON: {exc}",
+            "count_ok": 0,
+            "count_fail": 1,
+        }
+
+    unknown_fact_ids = sorted(_collect_referenced_fact_ids(briefing_payload) - set(verified_fact_ids))
+    if unknown_fact_ids:
+        LOGGER.error("GPT hallucinated fact IDs: %s", unknown_fact_ids)
+        return {
+            "status": "failed",
+            "message": f"GPT hallucinated fact IDs: {unknown_fact_ids}",
+            "count_ok": 0,
+            "count_fail": 1,
+        }
+
+    used_fact_ids = sorted(_collect_referenced_fact_ids(briefing_payload))
+    used_signal_ids = sorted(
+        signal["id"]
+        for signal in signals
+        if set(signal.get("supporting_fact_ids") or []).intersection(used_fact_ids)
+    )
+
+    try:
+        insert_briefing(briefing_payload, used_fact_ids, used_signal_ids)
+    except Exception as exc:
+        LOGGER.error("Failed to store briefing: %s", exc, exc_info=True)
+        return {
+            "status": "failed",
+            "message": f"Failed to store briefing: {exc}",
+            "count_ok": 0,
+            "count_fail": 1,
+        }
+
+    return {
+        "status": "success",
+        "message": f"Stored briefing for {today_local().isoformat()} with {len(used_fact_ids)} fact IDs.",
+        "count_ok": 1,
+        "count_fail": 0,
+    }
+
+
+def _build_cli_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Generate the final GPT briefing.")
+    parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help="Maximum verified facts to load.")
+    return parser
+
+
+if __name__ == "__main__":
+    args = _build_cli_parser().parse_args()
+    result = main(limit=args.limit)
+    print(_json_dumps(result))
