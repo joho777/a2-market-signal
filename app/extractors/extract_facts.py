@@ -298,6 +298,19 @@ def _extract_document(document: dict[str, Any]) -> tuple[int, int]:
         LOGGER.info("raw_document_id=%s has no text; no facts extracted", document["id"])
         return 0, 0
 
+    # Cap to MAX_CHUNKS_PER_DOC to avoid extraction hell on giant pages (e.g. Legistar
+    # calendar HTML that produces 100+ chunks of mostly nav/boilerplate). Real extractable
+    # content from a single source is rarely beyond ~20 chunks; the rest is noise.
+    MAX_CHUNKS_PER_DOC = int(os.environ.get("MAX_CHUNKS_PER_DOC", "20"))
+    if len(chunks) > MAX_CHUNKS_PER_DOC:
+        LOGGER.warning(
+            "raw_document_id=%s has %d chunks; capping to %d to prevent timeout cascade",
+            document["id"],
+            len(chunks),
+            MAX_CHUNKS_PER_DOC,
+        )
+        chunks = chunks[:MAX_CHUNKS_PER_DOC]
+
     inserted = 0
     failed = 0
     seen_keys: set[tuple[Any, ...]] = set()

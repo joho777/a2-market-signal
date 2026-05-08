@@ -108,25 +108,21 @@ def stage_scrape(dry_run: bool) -> dict:
     count_fail = 0
     completed = 0
 
+    failures = []
     for scraper_name, handler in scraper_handlers:
         try:
             result = _normalize_stage_result(scraper_name, handler())
         except Exception as exc:
             LOGGER.error("Scraper %s raised unexpectedly.\n%s", scraper_name, traceback.format_exc())
-            return {
-                "status": "failed",
-                "message": f"Scraper '{scraper_name}' raised unexpectedly: {exc}",
-                "count_ok": count_ok,
-                "count_fail": count_fail + 1,
-            }
+            failures.append((scraper_name, f"raised unexpectedly: {exc}"))
+            count_fail += 1
+            continue
 
         if result["status"] == "failed":
-            return {
-                "status": "failed",
-                "message": f"Scraper '{scraper_name}' failed: {result.get('message', 'no message')}",
-                "count_ok": count_ok,
-                "count_fail": count_fail + int(result.get("count_fail", result.get("count_failed", 0)) or 0),
-            }
+            LOGGER.warning("Scraper %s failed: %s — continuing with other scrapers.", scraper_name, result.get("message"))
+            failures.append((scraper_name, result.get("message", "no message")))
+            count_fail += int(result.get("count_fail", result.get("count_failed", 0)) or 0)
+            continue
 
         count_ok += int(result.get("count_ok", result.get("items_stored", 0)) or 0)
         count_fail += int(
@@ -138,9 +134,19 @@ def stage_scrape(dry_run: bool) -> dict:
         )
         completed += 1
 
+    # Fail closed only if EVERY scraper failed. Otherwise partial success.
+    if completed == 0:
+        return {
+            "status": "failed",
+            "message": f"All {len(scraper_handlers)} scrapers failed: {failures}",
+            "count_ok": count_ok,
+            "count_fail": count_fail,
+        }
+
+    status = "success" if not failures else "partial_success"
     return {
-        "status": "success",
-        "message": f"Completed {completed} scraper(s): count_ok={count_ok} count_fail={count_fail}",
+        "status": status if status != "partial_success" else "success",  # treat partial as success — pipeline continues
+        "message": f"Completed {completed}/{len(scraper_handlers)} scraper(s): count_ok={count_ok} count_fail={count_fail}; failures={[f[0] for f in failures]}",
         "count_ok": count_ok,
         "count_fail": count_fail,
     }
