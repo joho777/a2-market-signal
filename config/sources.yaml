@@ -1,0 +1,214 @@
+# Week 1 public source list for A2 Market Signal
+# All sources are publicly accessible. No MLS, no paywalls, no gated content.
+# Set enabled: false for sources that need URL discovery or are deferred.
+# requires_browser: true forces use of Playwright/headless; default false uses requests.
+
+sources:
+
+  # === National mortgage rates ===
+  - name: freddie_mac_pmms
+    source_type: freddie_pmms
+    region: national
+    category: mortgage_rates
+    cadence: weekly
+    url: https://www.freddiemac.com/pmms
+    enabled: true
+    requires_browser: false
+    notes: Freddie Mac Primary Mortgage Market Survey — 30yr/15yr fixed rates.
+
+  # === FRED structured housing data ===
+  - name: fred_ann_arbor_housing
+    source_type: fred
+    region: ann_arbor
+    category: housing_inventory
+    cadence: monthly
+    url: https://fred.stlouisfed.org/release/tables?rid=462
+    enabled: true
+    requires_browser: false
+    notes: FRED Realtor.com housing inventory series for Ann Arbor MSA. Series IDs configured in scraper.
+
+  # === Ann Arbor government ===
+  - name: ann_arbor_legistar
+    source_type: html
+    region: ann_arbor
+    category: government_calendar
+    cadence: weekly
+    url: https://a2gov.legistar.com/Calendar.aspx
+    enabled: true
+    requires_browser: false
+    notes: Ann Arbor City Council calendar and meeting agendas (public).
+
+  - name: ann_arbor_planning_commission
+    source_type: html
+    region: ann_arbor
+    category: planning
+    cadence: weekly
+    url: https://www.a2gov.org/departments/planning/commissions/Pages/Planning-Commission.aspx
+    enabled: true
+    requires_browser: false
+    notes: Ann Arbor Planning Commission landing page.
+
+  - name: ann_arbor_permits
+    source_type: html
+    region: ann_arbor
+    category: permits
+    cadence: weekly
+    url: https://www.a2gov.org/services/permits/Pages/default.aspx
+    enabled: true
+    requires_browser: false
+    notes: Ann Arbor permits/projects portal.
+
+  # === Ypsilanti government ===
+  - name: ypsilanti_agenda_center
+    source_type: html
+    region: ypsilanti
+    category: government_calendar
+    cadence: weekly
+    url: https://cityofypsilanti.com/AgendaCenter
+    enabled: true
+    requires_browser: false
+    notes: Ypsilanti city Agenda Center.
+
+  - name: ypsilanti_rss
+    source_type: rss
+    region: ypsilanti
+    category: government_calendar
+    cadence: daily
+    url: https://cityofypsilanti.com/RSSFeed.aspx?ModID=1&CID=All-rss.xml
+    enabled: true
+    requires_browser: false
+    notes: Ypsilanti RSS feed (Agenda Center / news).
+
+  # === SEMCOG regional data ===
+  - name: semcog_building_permits
+    source_type: html
+    region: metro_detroit
+    category: permits
+    cadence: monthly
+    url: https://semcog.org/Building-Permits
+    enabled: true
+    requires_browser: false
+    notes: SEMCOG monthly building permits dashboard for Southeast Michigan.
+
+  - name: semcog_residential_construction
+    source_type: html
+    region: metro_detroit
+    category: construction
+    cadence: monthly
+    url: https://semcog.org/Residential-Construction
+    enabled: true
+    requires_browser: false
+    notes: SEMCOG residential construction dashboard.
+
+  # === Washtenaw County ===
+  - name: washtenaw_property_records
+    source_type: html
+    region: washtenaw
+    category: property_records
+    cadence: weekly
+    url: https://www.washtenaw.org/2058/Online-Public-Records
+    enabled: true
+    requires_browser: false
+    notes: Washtenaw online public records portal landing page.
+
+  # === State / Michigan ===
+  - name: michigan_property_tax_millage
+    source_type: html
+    region: michigan
+    category: tax
+    cadence: annual
+    url: https://www.michigan.gov/treasury/local/property-tax
+    enabled: true
+    requires_browser: false
+    notes: Michigan Treasury property tax / millage information.
+
+  # === Disabled / future lead-signal sources (URLs known, not yet activated) ===
+  - name: ann_arbor_zba
+    source_type: html
+    region: ann_arbor
+    category: zoning
+    cadence: monthly
+    url: https://www.a2gov.org/departments/planning/commissions/Pages/Zoning-Board-of-Appeals.aspx
+    enabled: false
+    requires_browser: false
+    notes: Future — Ann Arbor Zoning Board of Appeals.
+
+  - name: ann_arbor_dda
+    source_type: html
+    region: ann_arbor
+    category: development
+    cadence: monthly
+    url: https://www.a2dda.org/
+    enabled: false
+    requires_browser: false
+    notes: Future — Ann Arbor DDA.
+
+  - name: ypsilanti_historic_district
+    source_type: html
+    region: ypsilanti
+    category: historic
+    cadence: monthly
+    url: https://cityofypsilanti.com/Historic-District-Commission
+    enabled: false
+    requires_browser: false
+    notes: Future — Ypsilanti Historic District Commission.
+
+  - name: ypsilanti_str_subcommittee
+    source_type: html
+    region: ypsilanti
+    category: short_term_rental
+    cadence: monthly
+    url: https://cityofypsilanti.com/AgendaCenter
+    enabled: false
+    requires_browser: false
+    notes: Future — Ypsilanti Short Term Rental Subcommittee.
+
+  - name: aaata_board_agendas
+    source_type: html
+    region: ann_arbor
+    category: transit
+    cadence: monthly
+    url: https://www.theride.org/about/board-of-directors
+    enabled: false
+    requires_browser: false
+    notes: Future — AAATA/TheRide board agendas.
+
+  - name: ann_arbor_public_schools
+    source_type: html
+    region: ann_arbor
+    category: schools
+    cadence: monthly
+    url: https://www.a2schools.org/board
+    enabled: false
+    requires_browser: false
+    notes: Future — Ann Arbor Public Schools board agendas.
+
+  - name: ypsilanti_community_schools
+    source_type: html
+    region: ypsilanti
+    category: schools
+    cadence: monthly
+    url: https://www.ycschools.us/board
+    enabled: false
+    requires_browser: false
+    notes: Future — Ypsilanti Community Schools board agendas.
+
+  - name: umich_news
+    source_type: html
+    region: ann_arbor
+    category: institutional_development
+    cadence: weekly
+    url: https://news.umich.edu/
+    enabled: false
+    requires_browser: false
+    notes: Future — University of Michigan development/news.
+
+  - name: emu_news
+    source_type: html
+    region: ypsilanti
+    category: institutional_development
+    cadence: weekly
+    url: https://www.emich.edu/communications/news/
+    enabled: false
+    requires_browser: false
+    notes: Future — Eastern Michigan University news.
