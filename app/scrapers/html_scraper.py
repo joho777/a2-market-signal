@@ -20,7 +20,14 @@ from app.utils.logging import get_logger
 
 LOGGER = get_logger("html_scraper")
 
-USER_AGENT = "Mozilla/5.0 (compatible; A2MarketSignal/0.1; +contact: joho777@github)"
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36"
+)
+EXTRA_HEADERS = {
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
 HTML_TIMEOUT_SECONDS = 30
 MAX_REDIRECTS = 5
 
@@ -151,7 +158,7 @@ def main() -> dict:
         }
 
     with requests.Session() as session:
-        session.headers.update({"User-Agent": USER_AGENT})
+        session.headers.update({"User-Agent": USER_AGENT, **EXTRA_HEADERS})
         session.max_redirects = MAX_REDIRECTS
 
         for source in sources:

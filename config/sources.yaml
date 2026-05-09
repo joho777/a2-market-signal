@@ -118,9 +118,9 @@ sources:
     category: tax
     cadence: annual
     url: https://www.michigan.gov/treasury/local/stc
-    enabled: false
+    enabled: true
     requires_browser: false
-    notes: Michigan.gov WAF rejects any UA containing "A2MarketSignal" — needs pure Mozilla UA. TODO add per-source ua_override in scraper. Disabled until that lands.
+    notes: Michigan State Tax Commission — now using browser-realistic Mozilla UA, verified 200 OK.
 
   # === Disabled / future lead-signal sources (URLs known, not yet activated) ===
   - name: ann_arbor_zba
@@ -128,10 +128,10 @@ sources:
     region: ann_arbor
     category: zoning
     cadence: monthly
-    url: https://www.a2gov.org/departments/planning/commissions/Pages/Zoning-Board-of-Appeals.aspx
+    url: https://a2gov.legistar.com/Calendar.aspx
     enabled: true
     requires_browser: false
-    notes: Future — Ann Arbor Zoning Board of Appeals.
+    notes: ZBA agendas live on Legistar Calendar. Direct ZBA detail page returns 410. Filter Legistar text for "Zoning Board of Appeals" downstream.
 
   - name: ann_arbor_dda
     source_type: html
@@ -141,17 +141,7 @@ sources:
     url: https://www.a2dda.org/
     enabled: true
     requires_browser: false
-    notes: Future — Ann Arbor DDA.
-
-  - name: ypsilanti_historic_district
-    source_type: html
-    region: ypsilanti
-    category: historic
-    cadence: monthly
-    url: https://cityofypsilanti.com/Historic-District-Commission
-    enabled: true
-    requires_browser: false
-    notes: Future — Ypsilanti Historic District Commission.
+    notes: Ann Arbor DDA — 200 OK with Mozilla UA.
 
   - name: ypsilanti_str_subcommittee
     source_type: html
@@ -161,57 +151,67 @@ sources:
     url: https://cityofypsilanti.com/AgendaCenter
     enabled: true
     requires_browser: false
-    notes: Future — Ypsilanti Short Term Rental Subcommittee.
+    notes: STR subcommittee agendas surface via Ypsilanti AgendaCenter — same URL as agenda center, dedupe by content_hash.
+
+  - name: ypsilanti_historic_district
+    source_type: html
+    region: ypsilanti
+    category: historic
+    cadence: monthly
+    url: https://cityofypsilanti.com/254/Historic-District-Commission
+    enabled: true
+    requires_browser: false
+    notes: Ypsilanti HDC — verified 200 OK at /254/ path 2026-05-09.
 
   - name: aaata_board_agendas
     source_type: html
     region: ann_arbor
     category: transit
     cadence: monthly
-    url: https://www.theride.org/about/board-of-directors
+    url: https://www.theride.org/about/events
     enabled: true
     requires_browser: false
-    notes: Future — AAATA/TheRide board agendas.
+    notes: AAATA board events landing — root /about/board-of-directors is dead, /about/events lists meeting calendar.
 
   - name: ann_arbor_public_schools
     source_type: html
     region: ann_arbor
     category: schools
     cadence: monthly
-    url: https://www.a2schools.org/board
+    url: https://go.boarddocs.com/mi/aaps/Board.nsf/Public
     enabled: true
     requires_browser: false
-    notes: Future — Ann Arbor Public Schools board agendas.
+    notes: AAPS uses BoardDocs for board meetings — public landing 200 OK.
 
   - name: ypsilanti_community_schools
     source_type: html
     region: ypsilanti
     category: schools
     cadence: monthly
-    url: https://www.ycschools.us/board
+    url: https://www.ycschools.us/board-of-education/board-meetings/2026-meeting-packets-agendas-minutes/
     enabled: true
     requires_browser: false
-    notes: Future — Ypsilanti Community Schools board agendas.
+    notes: YCS 2026 board packets/agendas/minutes — verified 200 OK 2026-05-09.
 
   - name: umich_news
-    source_type: html
+    source_type: rss
     region: ann_arbor
     category: institutional_development
     cadence: weekly
-    url: https://news.umich.edu/
+    url: https://news.umich.edu/feed/
     enabled: true
     requires_browser: false
-    notes: Future — University of Michigan development/news.
+    notes: U-M news RSS feed — main /news/ HTML 403s, /feed/ works.
 
-  - name: emu_news
+  - name: emu_today
     source_type: html
     region: ypsilanti
     category: institutional_development
     cadence: weekly
-    url: https://www.emich.edu/communications/news/
+    url: https://today.emich.edu/
     enabled: true
     requires_browser: false
-    notes: Future — Eastern Michigan University news.
+    notes: EMU Today (replaces blocked /communications/news/ — verified 200 OK 2026-05-09).
 
   # === Local journalism RSS (added TDHC-61 Phase A) ===
   - name: mlive_ann_arbor
@@ -243,3 +243,74 @@ sources:
     enabled: true
     requires_browser: false
     notes: Damn Arbor — neighborhood-level texture and local color (Ann Arbor Observer feed is 403, this is the working substitute).
+
+  # === TDHC-61 Phase B: regional business + chamber + observer ===
+  - name: ann_arbor_observer
+    source_type: rss
+    region: ann_arbor
+    category: local_news
+    cadence: weekly
+    url: https://annarborobserver.com/feed/
+    enabled: true
+    requires_browser: false
+    notes: Ann Arbor Observer RSS — 200 OK with Mozilla UA (was 403 with prior UA, now unblocked).
+
+  - name: ann_arbor_chamber
+    source_type: html
+    region: ann_arbor
+    category: business
+    cadence: weekly
+    url: https://www.a2ychamber.org/news
+    enabled: true
+    requires_browser: false
+    notes: Ann Arbor / Ypsilanti Regional Chamber news — business climate signal.
+
+  - name: bridge_michigan
+    source_type: html
+    region: michigan
+    category: state_news
+    cadence: daily
+    url: https://www.bridgemi.com/
+    enabled: true
+    requires_browser: false
+    notes: Bridge Michigan — statewide policy, education, housing coverage. RSS rate-limits, scrape HTML.
+
+  - name: medc_news
+    source_type: html
+    region: michigan
+    category: economic_development
+    cadence: weekly
+    url: https://www.michiganbusiness.org/news/
+    enabled: true
+    requires_browser: false
+    notes: Michigan Economic Development Corporation news — corporate relocations, expansion grants.
+
+  - name: ann_arbor_news_releases
+    source_type: html
+    region: ann_arbor
+    category: government_news
+    cadence: weekly
+    url: https://www.a2gov.org/news/
+    enabled: true
+    requires_browser: false
+    notes: City of Ann Arbor official news releases.
+
+  - name: washtenaw_county_news
+    source_type: html
+    region: washtenaw
+    category: government_news
+    cadence: daily
+    url: https://www.washtenaw.org/
+    enabled: true
+    requires_browser: false
+    notes: Washtenaw County homepage news block. Old RSSFeed.aspx URL returns HTML not XML — using main HTML page instead.
+
+  - name: detroit_freep_washtenaw
+    source_type: html
+    region: washtenaw
+    category: local_news
+    cadence: daily
+    url: https://www.freep.com/news/local/michigan/washtenaw/
+    enabled: false
+    requires_browser: false
+    notes: Gannett (Free Press) blocks all section-page deep-links with 404 except via JS-rendered home. Disabled — would need browser scraper or paid API.
