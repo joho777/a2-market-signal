@@ -129,7 +129,7 @@ sources:
     category: zoning
     cadence: monthly
     url: https://www.a2gov.org/departments/planning/commissions/Pages/Zoning-Board-of-Appeals.aspx
-    enabled: false
+    enabled: true
     requires_browser: false
     notes: Future — Ann Arbor Zoning Board of Appeals.
 
@@ -139,7 +139,7 @@ sources:
     category: development
     cadence: monthly
     url: https://www.a2dda.org/
-    enabled: false
+    enabled: true
     requires_browser: false
     notes: Future — Ann Arbor DDA.
 
@@ -149,7 +149,7 @@ sources:
     category: historic
     cadence: monthly
     url: https://cityofypsilanti.com/Historic-District-Commission
-    enabled: false
+    enabled: true
     requires_browser: false
     notes: Future — Ypsilanti Historic District Commission.
 
@@ -159,7 +159,7 @@ sources:
     category: short_term_rental
     cadence: monthly
     url: https://cityofypsilanti.com/AgendaCenter
-    enabled: false
+    enabled: true
     requires_browser: false
     notes: Future — Ypsilanti Short Term Rental Subcommittee.
 
@@ -169,7 +169,7 @@ sources:
     category: transit
     cadence: monthly
     url: https://www.theride.org/about/board-of-directors
-    enabled: false
+    enabled: true
     requires_browser: false
     notes: Future — AAATA/TheRide board agendas.
 
@@ -179,7 +179,7 @@ sources:
     category: schools
     cadence: monthly
     url: https://www.a2schools.org/board
-    enabled: false
+    enabled: true
     requires_browser: false
     notes: Future — Ann Arbor Public Schools board agendas.
 
@@ -189,7 +189,7 @@ sources:
     category: schools
     cadence: monthly
     url: https://www.ycschools.us/board
-    enabled: false
+    enabled: true
     requires_browser: false
     notes: Future — Ypsilanti Community Schools board agendas.
 
@@ -199,7 +199,7 @@ sources:
     category: institutional_development
     cadence: weekly
     url: https://news.umich.edu/
-    enabled: false
+    enabled: true
     requires_browser: false
     notes: Future — University of Michigan development/news.
 
@@ -209,6 +209,37 @@ sources:
     category: institutional_development
     cadence: weekly
     url: https://www.emich.edu/communications/news/
-    enabled: false
+    enabled: true
     requires_browser: false
     notes: Future — Eastern Michigan University news.
+
+  # === Local journalism RSS (added TDHC-61 Phase A) ===
+  - name: mlive_ann_arbor
+    source_type: rss
+    region: ann_arbor
+    category: local_news
+    cadence: daily
+    url: https://www.mlive.com/arc/outboundfeeds/rss/category/news/ann-arbor/?outputType=xml
+    enabled: true
+    requires_browser: false
+    notes: MLive Ann Arbor news feed — local real estate beat coverage.
+
+  - name: concentrate_media
+    source_type: rss
+    region: ann_arbor
+    category: development
+    cadence: weekly
+    url: https://concentratemedia.com/feed/
+    enabled: true
+    requires_browser: false
+    notes: Concentrate Media — Ann Arbor area development and economy beat (resolves through 4 redirects from old secondwavemedia URL).
+
+  - name: damn_arbor
+    source_type: rss
+    region: ann_arbor
+    category: local_news
+    cadence: weekly
+    url: https://www.damnarbor.com/feeds/posts/default
+    enabled: true
+    requires_browser: false
+    notes: Damn Arbor — neighborhood-level texture and local color (Ann Arbor Observer feed is 403, this is the working substitute).

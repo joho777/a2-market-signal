@@ -69,6 +69,14 @@ def fetch_verified_facts(limit: int) -> list[dict[str, Any]]:
             FROM extracted_facts ef
             JOIN fact_verifications fv ON fv.fact_id = ef.id
             WHERE fv.verified = TRUE
+              -- Filter test fixtures and stale archives out of finalizer input.
+              -- Fixtures are pipeline plumbing; readers should never see them.
+              AND COALESCE(ef.source_url, '') NOT ILIKE '%example.org%'
+              AND COALESCE(ef.source_url, '') NOT ILIKE '%fixture%'
+              AND COALESCE(ef.source_quote, '') NOT ILIKE '%fixture%'
+              AND COALESCE(ef.source_quote, '') NOT ILIKE '%test fixture%'
+              AND COALESCE((fv.metadata->>'is_fixture')::text, 'false') NOT IN ('true', 'True', '1')
+              AND COALESCE((fv.metadata->>'is_stale')::text, 'false') NOT IN ('true', 'True', '1')
             ORDER BY ef.observation_date DESC NULLS LAST, ef.id DESC
             LIMIT %s
             """,
