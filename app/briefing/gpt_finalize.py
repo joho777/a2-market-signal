@@ -50,7 +50,6 @@ SECTION_KEYS = [
     "buyer_conversation",
     "seller_conversation",
     "client_explainer",
-    "copy_blocks",
 ]
 ALLOWED_PUBLICATION_RISKS = {"low", "medium", "high"}
 
