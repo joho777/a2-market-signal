@@ -358,7 +358,7 @@ def main(limit: int = DEFAULT_LIMIT) -> dict[str, Any]:
         client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
         response = client.messages.create(
             model="claude-opus-4-7",
-            max_tokens=2500,
+            max_tokens=6000,
             temperature=1.0,
             system=SYSTEM_PROMPT,
             messages=[
