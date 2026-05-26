@@ -1,38 +1,41 @@
 # {{ title }}
 
+## The 3 Things
+{{ top_three.text }}{% if top_three.fact_ids %} *Fact IDs: {{ top_three.fact_ids_text }}*{% endif %}
+
+## What Changed
+{{ what_changed }}
+
 ## Market Pulse
 {{ market_pulse.text }}{% if market_pulse.fact_ids %} *Fact IDs: {{ market_pulse.fact_ids_text }}*{% endif %}
 
-## Local Numbers That Matter
-{% if local_numbers.has_multiple %}
-{% for item in local_numbers["items"] -%}
-- {{ item.text }}{% if item.fact_ids %} _(facts: {{ item.fact_ids_text }})_{% endif %}
-{% endfor %}
-{% else %}
-{{ local_numbers["items"][0].text }}{% if local_numbers["items"][0].fact_ids %} _(facts: {{ local_numbers["items"][0].fact_ids_text }})_{% endif %}
-{% endif %}
+## Development & Civic Watch
+{{ development_watch.text }}{% if development_watch.fact_ids %} *Fact IDs: {{ development_watch.fact_ids_text }}*{% endif %}
 
-## Development / Municipal Watch
-{{ development_watch.text }}{% if development_watch.fact_ids %} _(facts: {{ development_watch.fact_ids_text }})_{% endif %}
+## Mortgage & Macro Context
+{{ mortgage_macro.text }}{% if mortgage_macro.fact_ids %} *Fact IDs: {{ mortgage_macro.fact_ids_text }}*{% endif %}
 
-## Buyer Talking Point
-{{ buyer_talking_point.text }}{% if buyer_talking_point.fact_ids %} _(facts: {{ buyer_talking_point.fact_ids_text }})_{% endif %}
+## Buyer Conversation
+{{ buyer_conversation.text }}{% if buyer_conversation.fact_ids %} *Fact IDs: {{ buyer_conversation.fact_ids_text }}*{% endif %}
 
-## Seller Talking Point
-{{ seller_talking_point.text }}{% if seller_talking_point.fact_ids %} _(facts: {{ seller_talking_point.fact_ids_text }})_{% endif %}
+## Seller Conversation
+{{ seller_conversation.text }}{% if seller_conversation.fact_ids %} *Fact IDs: {{ seller_conversation.fact_ids_text }}*{% endif %}
 
-## Agent Action
+## Client-Ready Explainer
+{{ client_explainer.text }}{% if client_explainer.fact_ids %} *Fact IDs: {{ client_explainer.fact_ids_text }}*{% endif %}
+
+## Copy Blocks
+**Email:**
+{{ copy_blocks.email }}
+
+**SMS:**
+{{ copy_blocks.sms }}
+
+**Social:**
+{{ copy_blocks.social }}
+
+## Your Week
 {{ agent_action }}
-
-## Copy/Paste Social Post
-```text
-{{ social_post }}
-```
-
-## Copy/Paste Client Text
-```text
-{{ sms_blurb }}
-```
 
 ## Sources
 {% if sources %}
@@ -47,7 +50,7 @@
 - No supporting sources listed.
 {% endif %}
 
-## Internal Verification Notes
+## Internal Notes
 Confidence
 : {{ internal_notes.confidence }}
 

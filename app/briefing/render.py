@@ -46,14 +46,16 @@ def render_daily_brief(briefing_id: int) -> str:
             _normalize_text(metadata.get("title"), allow_placeholder=False),
             f"Ann Arbor Market Briefing — {briefing_row['briefing_date'].isoformat()}",
         ),
+        "top_three": _normalize_section(payload.get("top_three")),
+        "what_changed": _normalize_text(payload.get("what_changed")),
         "market_pulse": _normalize_section(payload.get("market_pulse")),
-        "local_numbers": _normalize_list_section(payload.get("local_numbers")),
         "development_watch": _normalize_section(payload.get("development_watch")),
-        "buyer_talking_point": _normalize_section(payload.get("buyer_talking_point")),
-        "seller_talking_point": _normalize_section(payload.get("seller_talking_point")),
+        "mortgage_macro": _normalize_section(payload.get("mortgage_macro")),
+        "buyer_conversation": _normalize_section(payload.get("buyer_conversation")),
+        "seller_conversation": _normalize_section(payload.get("seller_conversation")),
+        "client_explainer": _normalize_section(payload.get("client_explainer")),
+        "copy_blocks": _normalize_copy_blocks(payload.get("copy_blocks")),
         "agent_action": _normalize_text(payload.get("agent_action")),
-        "social_post": _normalize_text(payload.get("social_post")),
-        "sms_blurb": _normalize_text(payload.get("sms_blurb")),
         "sources": source_entries,
         "internal_notes": internal_notes,
     }
@@ -159,19 +161,30 @@ def _extract_briefing_payload(metadata: Any) -> tuple[dict[str, Any], dict[str, 
         key in metadata_dict
         for key in (
             "title",
+            "top_three",
             "market_pulse",
-            "local_numbers",
             "development_watch",
-            "buyer_talking_point",
-            "seller_talking_point",
+            "mortgage_macro",
+            "buyer_conversation",
+            "seller_conversation",
+            "client_explainer",
+            "copy_blocks",
             "agent_action",
-            "social_post",
-            "sms_blurb",
         )
     ):
         return metadata_dict, metadata_dict
 
     return {}, metadata_dict
+
+
+def _normalize_copy_blocks(value: Any) -> dict[str, str]:
+    if isinstance(value, dict):
+        return {
+            "email": _normalize_text(value.get("email")),
+            "sms": _normalize_text(value.get("sms")),
+            "social": _normalize_text(value.get("social")),
+        }
+    return {"email": PLACEHOLDER_TEXT, "sms": PLACEHOLDER_TEXT, "social": PLACEHOLDER_TEXT}
 
 
 def _normalize_section(value: Any) -> dict[str, Any]:

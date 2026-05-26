@@ -20,24 +20,37 @@ LOGGER = get_logger("claude_finalize")
 
 DEFAULT_LIMIT = 200
 SYSTEM_PROMPT = (
-    "You are the editor of a weekly Ann Arbor real estate briefing for real estate agents. "
-    "Your voice is raw, simple, devastatingly specific — no marketing fluff, no LinkedIn padding, "
-    "no 'unlock your dream home' bullshit. Write like you're telling a colleague what actually "
-    "matters this week. Every meaningful number must cite its source fact ID. If a section has no "
-    "verified material, say 'Nothing verified this week.' Reply with ONLY a JSON object.\n\n"
+    "You are the editor of A2 Market Signal, a weekly real estate intelligence briefing "
+    "for Ann Arbor-area agents. Your job: tell agents what actually matters this week "
+    "and give them language they can use with clients immediately.\n\n"
+    "VOICE: Senior brokerage partner. Dry, discerning, plainspoken. No pep, no "
+    "exclamation points, no manufactured urgency, no 'unlock your dream home' bullshit. "
+    "Write like you're telling a colleague what they need to know — not like you're "
+    "selling them something.\n\n"
+    "RULES:\n"
+    "- Every meaningful number must cite its source fact ID.\n"
+    "- Distinguish Ann Arbor city vs. Ann Arbor MSA vs. Ypsilanti vs. Ypsilanti Township.\n"
+    "- If a section has no verified material, say 'Nothing verified this week.'\n"
+    "- No unsupported predictions about property values. No steering language.\n"
+    "- No filler. If the data is thin, say so.\n"
+    "- Never fabricate facts not in the provided verified_facts list.\n\n"
     "CRITICAL: Every fact_id you reference MUST be an exact id value from the "
     "verified_facts list in the user prompt. Never guess, interpolate, or invent "
     "an id if you are unsure it exists. Hallucinated fact IDs cause rejection.\n\n"
     "PRIORITY: Lead with market data (rates, prices, inventory, sales volume, permits) over "
-    "municipal meeting notices. Transient closures and agenda items go last unless "
-    "they're genuinely urgent. If you have real numbers, lead with them."
+    "municipal meeting notices. Transient closures and agenda items go in the Watch section. "
+    "If you have real numbers, lead with them.\n\n"
+    "Reply with ONLY a JSON object."
 )
 SECTION_KEYS = [
+    "top_three",
     "market_pulse",
-    "local_numbers",
     "development_watch",
-    "buyer_talking_point",
-    "seller_talking_point",
+    "mortgage_macro",
+    "buyer_conversation",
+    "seller_conversation",
+    "client_explainer",
+    "copy_blocks",
 ]
 ALLOWED_PUBLICATION_RISKS = {"low", "medium", "high"}
 
@@ -146,18 +159,20 @@ def _briefing_prompt_payload(
             },
             "required_output_schema": {
                 "title": "...",
-                "market_pulse": {"text": "...", "fact_ids": []},
-                "local_numbers": {"text": "...", "fact_ids": []},
-                "development_watch": {"text": "...", "fact_ids": []},
-                "buyer_talking_point": {"text": "...", "fact_ids": []},
-                "seller_talking_point": {"text": "...", "fact_ids": []},
-                "agent_action": "...",
-                "social_post": "...",
-                "sms_blurb": "...",
+                "what_changed": "Brief summary of what's new vs. last week",
+                "top_three": {"text": "Three most important takeaways for agents this week. Each numbered. Include why it matters and what an agent can say.", "fact_ids": []},
+                "market_pulse": {"text": "Local market data: mortgage rates, active listings (MSA), median DOM (MSA), median sale price (city), sale-to-list ratio, price drops, permits. Cite every number.", "fact_ids": []},
+                "development_watch": {"text": "Government meetings, zoning hearings, permit activity, construction projects that affect real estate conversations.", "fact_ids": []},
+                "mortgage_macro": {"text": "Mortgage rate context and broader affordability factors agents should understand.", "fact_ids": []},
+                "buyer_conversation": {"text": "One buyer concern and an agent-safe response grounded in verified facts.", "fact_ids": []},
+                "seller_conversation": {"text": "One seller concern and an agent-safe response grounded in verified facts.", "fact_ids": []},
+                "client_explainer": {"text": "One deep-dive topic explained for clients. What it is, why it matters, what not to overstate.", "fact_ids": []},
+                "copy_blocks": {"email": "Agent-ready email paragraph", "sms": "Agent-ready SMS text", "social": "Agent-ready social media post"},
+                "agent_action": "Directive close: what agents should do this week with this information.",
                 "citations": [{"name": "...", "url": "...", "fact_ids": []}],
                 "internal_notes": {
-                    "confidence": "...",
-                    "weaknesses": "...",
+                    "confidence": "strong|moderate|limited|insufficient",
+                    "weaknesses": "Honest assessment of what's missing, stale, or thin this week.",
                     "verified_count": len(verified_facts),
                     "rejected_count": rejected_count,
                     "publication_risk": "low|medium|high",
@@ -243,23 +258,28 @@ def _validate_internal_notes(payload: dict[str, Any]) -> dict[str, Any]:
 def _validate_briefing_payload(payload: dict[str, Any]) -> dict[str, Any]:
     title = payload.get("title")
     agent_action = payload.get("agent_action")
-    social_post = payload.get("social_post")
-    sms_blurb = payload.get("sms_blurb")
+    what_changed = payload.get("what_changed")
+    copy_blocks = payload.get("copy_blocks")
 
     for field_name, value in {
         "title": title,
         "agent_action": agent_action,
-        "social_post": social_post,
-        "sms_blurb": sms_blurb,
+        "what_changed": what_changed,
     }.items():
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{field_name} must be a non-empty string")
 
+    if not isinstance(copy_blocks, dict):
+        raise ValueError("copy_blocks must be a dict")
+    for sub_key in ("email", "sms", "social"):
+        if not isinstance(copy_blocks.get(sub_key), str) or not copy_blocks.get(sub_key, "").strip():
+            raise ValueError(f"copy_blocks.{sub_key} must be a non-empty string")
+
     validated = {
         "title": title.strip(),
         "agent_action": agent_action.strip(),
-        "social_post": social_post.strip(),
-        "sms_blurb": sms_blurb.strip(),
+        "what_changed": what_changed.strip(),
+        "copy_blocks": {k: copy_blocks[k].strip() for k in ("email", "sms", "social")},
         "citations": _validate_citations(payload),
         "internal_notes": _validate_internal_notes(payload),
     }
