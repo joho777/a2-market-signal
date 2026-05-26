@@ -1,4 +1,4 @@
-"""GPT-backed final briefing synthesis from verified facts."""
+"""Claude Opus-backed final briefing synthesis from verified facts."""
 
 from __future__ import annotations
 
@@ -8,21 +8,29 @@ import os
 import re
 from typing import Any
 
+import anthropic
+from anthropic import APIStatusError
+
 from app.db.connection import get_cursor
-from app.extractors.openai_client import OpenAIClientError, openai_chat
 from app.utils.dates import today_local
 from app.utils.logging import get_logger
 
 
-LOGGER = get_logger("gpt_finalize")
+LOGGER = get_logger("claude_finalize")
 
-DEFAULT_LIMIT = 100
+DEFAULT_LIMIT = 200
 SYSTEM_PROMPT = (
-    "You are the editor-in-chief of a daily Ann Arbor real estate briefing. "
-    "You write clear, agent-useful copy. You only use facts provided. Every "
-    "meaningful number must map to a verified fact ID. If a section has no "
-    "verified material, say 'No major verified update today.' Reply with ONLY "
-    "a JSON object."
+    "You are the editor of a weekly Ann Arbor real estate briefing for real estate agents. "
+    "Your voice is raw, simple, devastatingly specific — no marketing fluff, no LinkedIn padding, "
+    "no 'unlock your dream home' bullshit. Write like you're telling a colleague what actually "
+    "matters this week. Every meaningful number must cite its source fact ID. If a section has no "
+    "verified material, say 'Nothing verified this week.' Reply with ONLY a JSON object.\n\n"
+    "CRITICAL: Every fact_id you reference MUST be an exact id value from the "
+    "verified_facts list in the user prompt. Never guess, interpolate, or invent "
+    "an id if you are unsure it exists. Hallucinated fact IDs cause rejection.\n\n"
+    "PRIORITY: Lead with market data (rates, prices, inventory, sales volume, permits) over "
+    "municipal meeting notices. Transient closures and agenda items go last unless "
+    "they're genuinely urgent. If you have real numbers, lead with them."
 )
 SECTION_KEYS = [
     "market_pulse",
@@ -56,7 +64,7 @@ def _extract_json_object(content: str) -> dict[str, Any]:
 
 
 def _api_key_missing() -> bool:
-    api_key = os.getenv("OPENAI_API_KEY", "")
+    api_key = os.getenv("ANTHROPIC_API_KEY", "")
     return not api_key.strip() or "PLACEHOLDER" in api_key.upper()
 
 
@@ -71,13 +79,13 @@ def fetch_verified_facts(limit: int) -> list[dict[str, Any]]:
             WHERE fv.verified = TRUE
               -- Filter test fixtures and stale archives out of finalizer input.
               -- Fixtures are pipeline plumbing; readers should never see them.
-              AND COALESCE(ef.source_url, '') NOT ILIKE '%example.org%'
-              AND COALESCE(ef.source_url, '') NOT ILIKE '%fixture%'
-              AND COALESCE(ef.source_quote, '') NOT ILIKE '%fixture%'
-              AND COALESCE(ef.source_quote, '') NOT ILIKE '%test fixture%'
+              AND COALESCE(ef.source_url, '') NOT ILIKE '%%example.org%%'
+              AND COALESCE(ef.source_url, '') NOT ILIKE '%%fixture%%'
+              AND COALESCE(ef.source_quote, '') NOT ILIKE '%%fixture%%'
+              AND COALESCE(ef.source_quote, '') NOT ILIKE '%%test fixture%%'
               AND COALESCE((fv.metadata->>'is_fixture')::text, 'false') NOT IN ('true', 'True', '1')
               AND COALESCE((fv.metadata->>'is_stale')::text, 'false') NOT IN ('true', 'True', '1')
-            ORDER BY ef.observation_date DESC NULLS LAST, ef.id DESC
+            ORDER BY CASE WHEN ef.metric_name IN ('mortgage_rate','median_sale_price','inventory','days_on_market','sales_volume','permits','new_listings','housing_units','building_permits') THEN 0 ELSE 1 END, ef.observation_date DESC NULLS LAST, ef.id DESC
             LIMIT %s
             """,
             (limit,),
@@ -327,23 +335,28 @@ def main(limit: int = DEFAULT_LIMIT) -> dict[str, Any]:
         }
 
     try:
-        response = openai_chat(
+        client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+        response = client.messages.create(
+            model="claude-opus-4-7",
+            max_tokens=2500,
+            temperature=1.0,
+            system=SYSTEM_PROMPT,
             messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
                 {
                     "role": "user",
                     "content": _briefing_prompt_payload(verified_facts, signals, rejected_count),
-                },
+                }
             ],
-            temperature=0.2,
-            max_tokens=2500,
-            timeout=120,
         )
-    except OpenAIClientError as exc:
+        # Convert Anthropic response to dict format expected downstream
+        response = {"content": response.content[0].text}
+        # Close client to avoid resource warnings
+        client.close()
+    except (APIStatusError, Exception) as exc:
         LOGGER.error("Briefing finalization request failed: %s", exc)
         return {
             "status": "failed",
-            "message": f"GPT finalization failed: {exc}",
+            "message": f"Claude finalization failed: {exc}",
             "count_ok": 0,
             "count_fail": 1,
         }
@@ -354,17 +367,17 @@ def main(limit: int = DEFAULT_LIMIT) -> dict[str, Any]:
         LOGGER.warning("Briefing JSON was invalid: %s", exc)
         return {
             "status": "failed",
-            "message": f"GPT returned invalid JSON: {exc}",
+            "message": f"Claude returned invalid JSON: {exc}",
             "count_ok": 0,
             "count_fail": 1,
         }
 
     unknown_fact_ids = sorted(_collect_referenced_fact_ids(briefing_payload) - set(verified_fact_ids))
     if unknown_fact_ids:
-        LOGGER.error("GPT hallucinated fact IDs: %s", unknown_fact_ids)
+        LOGGER.error("Claude hallucinated fact IDs: %s", unknown_fact_ids)
         return {
             "status": "failed",
-            "message": f"GPT hallucinated fact IDs: {unknown_fact_ids}",
+            "message": f"Claude hallucinated fact IDs: {unknown_fact_ids}",
             "count_ok": 0,
             "count_fail": 1,
         }

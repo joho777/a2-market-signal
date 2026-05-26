@@ -158,7 +158,7 @@ def _classify_document(document: dict[str, Any]) -> tuple[bool, str]:
     )
 
     try:
-        response = local_chat(messages, temperature=0.0, max_tokens=1024)
+        response = local_chat(messages, temperature=1.0, max_tokens=1024)
         payload = _safe_json_loads(response["content"])
         is_relevant, relevance_score, reason, normalized = _normalize_result(payload)
         metadata = {

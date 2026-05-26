@@ -104,6 +104,8 @@ def _validate_verification_payload(payload: dict[str, Any]) -> dict[str, Any]:
     reason = payload.get("reason")
     rejection_basis = payload.get("rejection_basis")
 
+    if isinstance(verified, str) and verified.lower() in ("true", "false"):
+        verified = verified.lower() == "true"
     if not isinstance(verified, bool):
         raise ValueError("verified must be a boolean")
     if publication_risk not in ALLOWED_PUBLICATION_RISKS:
@@ -229,7 +231,7 @@ def process_fact(fact: dict[str, Any]) -> bool:
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": _build_user_prompt(fact)},
         ],
-        temperature=0.0,
+        temperature=1.0,
         max_tokens=600,
         timeout=120,
     )

@@ -50,7 +50,7 @@ def _api_key() -> str:
 
 def local_chat(
     messages: list[dict],
-    temperature: float = 0.0,
+    temperature: float = 1.0,
     max_tokens: int = DEFAULT_MAX_TOKENS,
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
 ) -> dict:
@@ -58,8 +58,7 @@ def local_chat(
     payload = {
         "model": _model_name(),
         "messages": messages,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
+        "max_completion_tokens": max_tokens,
     }
     headers = {
         "Authorization": f"Bearer {_api_key()}",
@@ -97,7 +96,7 @@ def local_chat(
 def _smoke_result() -> dict:
     return local_chat(
         SMOKE_TEST_MESSAGES,
-        temperature=0.0,
+        temperature=1.0,
         max_tokens=32,
         timeout=DEFAULT_TIMEOUT_SECONDS,
     )
@@ -118,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.prompt:
             result = local_chat(
                 [{"role": "user", "content": args.prompt}],
-                temperature=0.0,
+                temperature=1.0,
                 max_tokens=DEFAULT_MAX_TOKENS,
                 timeout=DEFAULT_TIMEOUT_SECONDS,
             )

@@ -106,7 +106,7 @@ def _parse_response(payload: object, requested_model: str) -> dict:
 
 def openai_chat(
     messages: list[dict],
-    temperature: float = 0.0,
+    temperature: float = 1.0,
     max_tokens: int = 2048,
     timeout: int = 120,
     model: str | None = None,
@@ -124,8 +124,7 @@ def openai_chat(
     payload = {
         "model": resolved_model,
         "messages": messages,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
+        "max_completion_tokens": max_tokens,
     }
 
     try:
@@ -144,7 +143,22 @@ def openai_chat(
     except ValueError as exc:
         raise OpenAIClientError("malformed response: invalid JSON") from exc
 
-    return _parse_response(response_payload, resolved_model)
+    for retry in range(3):
+        result = _parse_response(response_payload, resolved_model)
+        content_text = result.get("content", "")
+        if content_text and content_text.strip():
+            return result
+        if retry < 2:
+            import logging
+            logging.getLogger("openai_client").warning(
+                "Empty response from model=%s, retry %d/3", resolved_model, retry + 1
+            )
+            response = requests.post(
+                url, headers=headers, json=payload, timeout=timeout
+            )
+            response.raise_for_status()
+            response_payload = response.json()
+    raise OpenAIClientError("empty response content after 3 retries")
 
 
 def smoke_test() -> bool:
@@ -176,7 +190,7 @@ def _run_cli() -> int:
         if args.live:
             result = openai_chat(
                 messages=[{"role": "user", "content": args.prompt}],
-                temperature=0.0,
+                temperature=1.0,
             )
             print("PASS")
             print(result["content"])

@@ -216,7 +216,7 @@ def _generate_group_signal(geography: str, category: str, facts: list[dict[str, 
     try:
         response = local_chat(
             signal_messages(geography=geography, category=category, facts=prompt_facts),
-            temperature=0.0,
+            temperature=1.0,
             max_tokens=2048,
         )
         raw_response = response["content"]

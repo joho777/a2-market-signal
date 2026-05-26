@@ -5,11 +5,11 @@
 
 ## Local Numbers That Matter
 {% if local_numbers.has_multiple %}
-{% for item in local_numbers.items -%}
+{% for item in local_numbers["items"] -%}
 - {{ item.text }}{% if item.fact_ids %} _(facts: {{ item.fact_ids_text }})_{% endif %}
 {% endfor %}
 {% else %}
-{{ local_numbers.items[0].text }}{% if local_numbers.items[0].fact_ids %} _(facts: {{ local_numbers.items[0].fact_ids_text }})_{% endif %}
+{{ local_numbers["items"][0].text }}{% if local_numbers["items"][0].fact_ids %} _(facts: {{ local_numbers["items"][0].fact_ids_text }})_{% endif %}
 {% endif %}
 
 ## Development / Municipal Watch

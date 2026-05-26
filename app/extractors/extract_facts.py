@@ -254,7 +254,7 @@ def _insert_fact(document: dict[str, Any], fact: dict[str, Any], metadata: dict[
 
 def _extract_from_chunk(document: dict[str, Any], chunk_text: str, chunk_index: int, chunk_count: int) -> tuple[list[dict[str, Any]], bool]:
     messages = extraction_messages(chunk_text=chunk_text, url=document["url"])
-    response = local_chat(messages, temperature=0.0, max_tokens=2048)
+    response = local_chat(messages, temperature=1.0, max_tokens=2048)
     raw_response = response["content"]
     try:
         payload = _safe_json_loads(raw_response)
