@@ -97,7 +97,7 @@ def fetch_verified_facts(limit: int) -> list[dict[str, Any]]:
               AND COALESCE(ef.source_quote, '') NOT ILIKE '%%test fixture%%'
               AND COALESCE((fv.metadata->>'is_fixture')::text, 'false') NOT IN ('true', 'True', '1')
               AND COALESCE((fv.metadata->>'is_stale')::text, 'false') NOT IN ('true', 'True', '1')
-            ORDER BY CASE WHEN ef.metric_name IN ('mortgage_rate','median_sale_price','inventory','days_on_market','sales_volume','permits','new_listings','housing_units','building_permits') THEN 0 ELSE 1 END, ef.observation_date DESC NULLS LAST, ef.id DESC
+            ORDER BY CASE WHEN ef.metric_name IN ('mortgage_rate','mortgage_rate_30yr_fixed','mortgage_rate_15yr_fixed','pmms30','pmms15','median_sale_price','inventory','active_listings','days_on_market','median_days_on_market','sales_volume','permits','new_listings','housing_units','building_permits','new_residential_building_permits') THEN 0 ELSE 1 END, ef.observation_date DESC NULLS LAST, ef.id DESC
             LIMIT %s
             """,
             (limit,),
@@ -356,7 +356,7 @@ def main(limit: int = DEFAULT_LIMIT) -> dict[str, Any]:
     try:
         client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
         response = client.messages.create(
-            model="claude-opus-4-7",
+            model="claude-opus-4-8",
             max_tokens=6000,
             temperature=1.0,
             system=SYSTEM_PROMPT,

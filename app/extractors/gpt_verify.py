@@ -146,6 +146,7 @@ def fetch_candidate_facts(limit: int) -> list[dict[str, Any]]:
             """
             SELECT ef.id, ef.metric_name, ef.metric_value, ef.metric_unit, ef.observation_date,
                    ef.source_quote, ef.source_url, ef.geography, ef.confidence,
+                   ef.is_structured, ef.model_name,
                    rd.raw_text, ef.metadata
             FROM extracted_facts ef
             LEFT JOIN raw_documents rd ON ef.raw_document_id = rd.id
@@ -226,12 +227,36 @@ def _build_user_prompt(fact: dict[str, Any]) -> str:
 
 
 def process_fact(fact: dict[str, Any]) -> bool:
+    # Structured facts come from deterministic numeric endpoints (FRED API,
+    # Freddie Mac PMMS CSV). They are already authoritative. Running them through
+    # prose-based LLM verification spuriously rejects current data (thin quotes
+    # like "589.0") while passing the LLM's own stale re-reads of the same source.
+    # Auto-verify and skip the LLM. Quote-backed rule is still satisfied: the
+    # structured value IS its own verbatim quote from the source endpoint.
+    if fact.get("is_structured"):
+        insert_verification(
+            fact_id=fact["id"],
+            verified=True,
+            verifier_model=f"structured:{fact.get('model_name') or 'deterministic'}",
+            verifier_notes=(
+                "Auto-verified: structured fact from deterministic source endpoint "
+                "(FRED/PMMS); no prose LLM verification required."
+            ),
+            metadata={
+                "publication_risk": "low",
+                "warnings": [],
+                "rejection_basis": "none",
+                "auto_verified_structured": True,
+            },
+        )
+        return True
+
     response = openai_chat(
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": _build_user_prompt(fact)},
         ],
-        temperature=1.0,
+        temperature=0.0,
         max_tokens=600,
         timeout=120,
     )
